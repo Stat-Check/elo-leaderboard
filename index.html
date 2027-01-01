@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stat Check Elo leaderboard</title>
+<meta name="claude:search" content="A searchable Elo rating leaderboard for competitive Warhammer 40,000 tournament players. Search by name, filter by country, and open a player to see a rating history chart and tournament results. Dark grey ranking table with green and red movement arrows.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="https://images.squarespace-cdn.com/content/v1/62c4a96d909c007e86c1000d/7122a393-cd81-45de-aaec-88fd9c7c32a9/resized_logo.png?format=100w">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600&family=Oxanium:wght@500;600&display=swap">
+<style>
+/* Matches stat-check.com: #333 ground, white text, grey accents, Oxanium headings */
+:root{color-scheme:dark;--bg:#333;--panel:#282828;--line:#4a4a4a;--ink:#fff;--mute:#b8b8b8;--up:#4fd694;--down:#ff8a80;--head:Oxanium,"Noto Sans",sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans",system-ui,sans-serif}
+main{max-width:1500px;margin:auto;padding:16px}
+h1{font:500 32px/1.1 var(--head);margin:0}
+button,input,select{font:inherit;color:inherit;background:var(--panel);border:1px solid #8a8a8a;border-radius:0;min-height:44px;padding:8px 12px}
+button{cursor:pointer}button:hover:not(:disabled){background:#444}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 16px}
+.brand{display:flex;align-items:center;gap:14px}.brand a{flex:none}.brand img{display:block}
+.mute{color:var(--mute);font-size:14px}
+.tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,260px);gap:12px;margin:16px 0 8px}
+.tools label{font-size:14px;color:var(--mute)}.tools input,.tools select{display:block;width:100%;color:var(--ink);margin-top:2px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:14px;font-weight:600;color:var(--mute);text-align:right;padding:8px;border-bottom:1px solid #8a8a8a;vertical-align:bottom}
+td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}
+th.t,td.t{text-align:left}
+#heads th{padding:0}#heads button{background:none;border:0;width:100%;padding:8px 6px;font-size:14px;line-height:1.3;font-weight:600;color:var(--mute);text-align:inherit}
+#heads button:hover{color:#fff;text-decoration:underline}#heads [aria-sort] button{color:#fff}
+.row td{padding:6px;white-space:nowrap}.row td.t{white-space:normal}
+.phone{display:none}
+.row{cursor:pointer}.row:hover,.row.open{background:#3f3f3f}
+.row td:first-child{width:64px;color:var(--mute)}
+.name{background:none;border:0;padding:4px 0;min-height:36px;text-align:left;font-weight:600;overflow-wrap:anywhere}
+.name:hover:not(:disabled){background:none;text-decoration:underline}
+.elo{font:600 18px var(--head)}
+.tag{display:inline-block;font-size:13px;line-height:1.3;padding:1px 6px;margin-left:8px;border:1px dashed #a5a5a5;color:#d6d6d6;white-space:nowrap}
+.tag.off{border-style:solid;border-color:#6d6d6d;color:var(--mute)}
+.up{color:var(--up)}.down{color:var(--down)}.sub{display:none}
+.card>td{background:var(--panel);text-align:left;padding:16px}
+.stats{display:flex;flex-wrap:wrap;gap:12px 32px;margin:0 0 16px}.stats div{display:flex;flex-direction:column-reverse}
+.stats dt{font-size:14px;color:var(--mute)}.stats dd{margin:0;font:600 22px/1.2 var(--head)}
+h2{font:500 18px var(--head);margin:16px 0 6px}
+.key{margin:0 0 6px}
+.plot{position:relative}.plot svg{display:block;width:100%;height:220px;touch-action:pan-y}
+.plot text{fill:var(--mute);font-size:13px}
+.tip{position:absolute;top:0;pointer-events:none;background:#111;border:1px solid #777;padding:6px 10px;font-size:13px;width:210px;overflow-wrap:anywhere}
+.at{margin-top:4px}
+.tip{z-index:1}
+.hist{max-height:340px;overflow:auto;border-top:1px solid var(--line)}
+.hist table{font-size:14px}.hist th{position:sticky;top:0;background:var(--panel)}
+.pager{display:flex;justify-content:center;align-items:center;gap:12px;margin:16px 0}
+.note{border-top:1px solid var(--line);padding-top:12px}
+/* Compact rows on computers and tablets; phones keep larger tap targets */
+@media(min-width:641px){.board{font-size:15px}.board .name{font-size:15px;min-height:0;padding:2px 0}.board .elo{font-size:16px}.row td{padding-block:5px;line-height:1.4}.hist td{padding-block:4px}.hist td:first-child,.hist th{white-space:nowrap}}
+@media(min-width:641px) and (max-width:900px){.board,.board .name{font-size:14px}}
+/* Only the player list scrolls; title, filters, headings and page buttons stay put */
+.list{position:relative}
+@media(min-height:520px){
+ main{height:100vh;height:100dvh;display:flex;flex-direction:column}main>*{flex:none}
+ .list{flex:1 1 0;overflow-y:auto;border-bottom:1px solid var(--line)}
+ #heads th{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:0;box-shadow:inset 0 -1px #8a8a8a}
+ .pager{margin:12px 0 0}
+}
+[hidden]{display:none!important}
+@media(max-width:900px){.board,.name{font-size:14px}.elo{font-size:16px}.row td{padding:6px 5px}#heads button{padding:8px 5px;font-size:13px}.row td:first-child{width:54px}}
+@media(max-width:640px){
+ .name{font-size:16px}
+ main{padding:12px}h1{font-size:24px}.brand img{width:48px;height:48px}.wide{display:none}.sub{display:block;font-size:13px;color:var(--mute);line-height:1.3}
+ .row td:first-child{width:52px}td,th{padding:6px 4px}.tag{margin-left:0;margin-right:6px}.name{display:block}.card>td{padding:12px 8px}
+ .tools{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.tools label:first-child{grid-column:1/-1}.phone{display:block}
+ .row td{padding:6px 4px}#heads button{padding:8px 4px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><div class="brand"><a href="https://www.stat-check.com/" target="_top"><img src="https://images.squarespace-cdn.com/content/v1/62c4a96d909c007e86c1000d/7122a393-cd81-45de-aaec-88fd9c7c32a9/resized_logo.png?format=300w" width="64" height="64" alt="Stat Check" onerror="this.parentNode.remove()"></a><h1 id="title">Global Elo leaderboard</h1></div><span class="mute" id="updated"></span></div>
+  <div class="tools">
+    <label>Player name<input id="q" type="search" placeholder="Search players" autocomplete="off"></label>
+    <label>Country<select id="country"><option value="">All countries</option></select></label>
+    <label class="phone">Sort by<select id="sort"></select></label>
+  </div>
+  <p class="mute" id="count" role="status" style="margin:0 0 8px">Loading players…</p>
+  <div class="list" id="list" tabindex="0" role="region" aria-label="Player rankings">
+  <table class="board">
+    <thead><tr id="heads"></tr></thead>
+    <tbody id="body"></tbody>
+  </table>
+  <p class="mute note" id="note"></p>
+  </div>
+  <div class="pager" id="pager" hidden><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></div>
+</main>
+<script>
+{
+const PAGE = 50, SHARDS = 128;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const fold = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const one = x => x.toFixed(1), int = x => x.toLocaleString('en');
+let meta, all = [], view = [], page = 0, open = null, timer, sort = 'elo', dir = -1;
+// key, heading, full name, first sort direction (-1 = highest first), classes
+const COLS = [
+  ['rank', 'Rank', 'Elo rank', 1, 't'], ['name', 'Player', 'Player name', 1, 't'], ['country', 'Country', 'Country', 1, 't wide'],
+  ['elo', 'Elo', 'Elo', -1, ''], ['change', 'Last change', 'Last Elo change', -1, 'wide'], ['moved', 'Weekly change', 'Weekly rank change', -1, 'wide'],
+  ['games', 'Games', 'Games played', -1, 'wide'], ['wins', 'W', 'Wins', -1, 'wide'], ['losses', 'L', 'Losses', -1, 'wide'],
+  ['draws', 'D', 'Draws', -1, 'wide'], ['rate', 'Win rate', 'Win rate', -1, 'wide']];
+const abc = new Intl.Collator('en', {sensitivity: 'base'});
+const shards = {};
+
+const getJSON = async (path, opts) => {
+  const r = await fetch(path, opts);
+  if (!r.ok) throw new Error(path + ' ' + r.status);
+  return r.json();
+};
+const dayMs = d => Date.parse(meta.epoch + 'T00:00:00Z') + d * 864e5;
+const date = (d, o = {day: 'numeric', month: 'short', year: 'numeric'}) => new Date(dayMs(d)).toLocaleDateString('en-GB', {...o, timeZone: 'UTC'});
+const move = (x, dp) => x ? `<span class="${x > 0 ? 'up' : 'down'}">${x > 0 ? '▲' : '▼'} ${dp ? one(Math.abs(x)) : int(Math.abs(x))}</span>` : '<span class="mute">–</span>';
+const tags = p => (p.games < meta.provisional ? '<span class="tag">Provisional</span>' : '') +
+                  (meta.latest - p.last > meta.inactive ? '<span class="tag off">Inactive</span>' : '');
+
+function filter() {
+  const words = fold($('q').value).split(/\s+/).filter(Boolean), c = $('country').value;
+  let local = 0;
+  view = [];
+  for (const p of all) {
+    if (c && p.country !== c) continue;
+    p.local = ++local;                       // rank within the chosen country
+    if (words.every(w => p.find.includes(w))) view.push(p);
+  }
+  order();
+  $('title').textContent = (c || 'Global') + ' Elo leaderboard';
+  draw();
+}
+
+// Elo order breaks ties. Win rate lists provisional players last, or 1-0 records would fill the top.
+function order() {
+  const text = sort === 'name' || sort === 'country', isNew = p => p.games < meta.provisional;
+  view.sort((a, b) => {
+    if (sort === 'rate' && isNew(a) !== isNew(b)) return isNew(a) ? 1 : -1;
+    if (sort === 'country' && !a.country !== !b.country) return a.country ? -1 : 1;
+    return dir * (text ? abc.compare(a[sort], b[sort]) : a[sort] - b[sort]) || (sort === 'rate' && b.games - a.games) || a.rank - b.rank;
+  });
+  page = 0; open = null;
+}
+function sortBy(key, d) {
+  dir = d || (key === sort ? -dir : COLS.find(c => c[0] === key)[3]);
+  sort = key;
+  order(); draw();
+}
+function heads() {
+  const had = document.activeElement?.dataset?.sort;
+  $('heads').innerHTML = COLS.map(([k, label, full,, cls]) => `<th scope="col" class="${cls}"${k === sort ? ` aria-sort="${dir > 0 ? 'ascending' : 'descending'}"` : ''}><button data-sort="${k}" title="Sort by ${full.toLowerCase().replace('elo', 'Elo')}" aria-label="${full}">${label}${k === sort ? (dir > 0 ? ' ↑' : ' ↓') : ''}</button></th>`).join('');
+  if (had) $('heads').querySelector(`[data-sort="${had}"]`).focus();
+  $('sort').value = sort;
+}
+
+function draw() {
+  $('list').scrollTop = 0;
+  heads();
+  const c = $('country').value, pages = Math.max(1, Math.ceil(view.length / PAGE));
+  $('count').textContent = view.length ? `${int(view.length)} player${view.length === 1 ? '' : 's'}${c ? '. Rank is within ' + c + ', with global rank in brackets.' : ''}${sort === 'rate' ? (c ? '' : '.') + ` Players with fewer than ${meta.provisional} games are listed last.` : ''}` : 'No players match. Try part of the name, or choose all countries.';
+  $('body').innerHTML = view.slice(page * PAGE, (page + 1) * PAGE).map(p => `
+    <tr class="row" data-k="${p.key}">
+      <td class="t">${c ? `${int(p.local)} <span class="mute">(${int(p.rank)})</span>` : int(p.rank)}</td>
+      <td class="t"><button class="name" aria-expanded="false">${esc(p.name)}</button>${tags(p)}<span class="sub">${p.country ? esc(p.country) + '<br>' : ''}${p.games} game${p.games === 1 ? '' : 's'}, ${p.wins}–${p.losses}–${p.draws}, ${one(p.rate)}%${sort === 'change' ? `<br>Last change ${move(p.change, 1)}` : sort === 'moved' ? `<br>Weekly change ${move(p.moved)}` : ''}</span></td>
+      <td class="t wide">${esc(p.country) || '<span class="mute">Unknown</span>'}</td>
+      <td class="elo">${one(p.elo)}</td>
+      <td class="wide">${move(p.change, 1)}</td>
+      <td class="wide">${move(p.moved)}</td>
+      <td class="wide">${int(p.games)}</td>
+      <td class="wide">${p.wins}</td>
+      <td class="wide">${p.losses}</td>
+      <td class="wide">${p.draws}</td>
+      <td class="wide">${one(p.rate)}%</td>
+    </tr>`).join('');
+  $('pager').hidden = pages < 2;
+  $('page').textContent = `Page ${int(page + 1)} of ${int(pages)}`;
+  $('prev').disabled = !page; $('next').disabled = page >= pages - 1;
+}
+
+async function toggle(row) {
+  const key = row.dataset.k, was = open;
+  document.querySelectorAll('.card').forEach(e => e.remove());
+  document.querySelectorAll('.row.open').forEach(e => { e.classList.remove('open'); e.querySelector('.name').ariaExpanded = 'false'; });
+  open = was === key ? null : key;
+  if (!open) return;
+  row.classList.add('open'); row.querySelector('.name').ariaExpanded = 'true';
+  const card = document.createElement('tr');
+  card.className = 'card';
+  card.innerHTML = `<td colspan="${COLS.length}">Loading results…</td>`;
+  row.after(card);
+  const p = all.find(x => x.key === key), n = parseInt(key.slice(0, 2), 16) % SHARDS;
+  try {
+    shards[n] ??= getJSON(`data/p${String(n).padStart(3, '0')}.json?v=${meta.version}`);
+    const s = await shards[n];
+    if (card.isConnected) scorecard(card.firstChild, p, s);
+  } catch (e) {
+    delete shards[n];
+    card.firstChild.textContent = "This player's results didn't load. Close the row and open it again.";
+  }
+}
+
+const rec = (w, l, d) => `${w}–${l}${d ? '–' + d : ''}`;
+
+function scorecard(el, p, s) {
+  const ev = s.players[p.key].map(([d, e, f, w, l, dr, ch, before, after]) => ({d, name: s.events[e], faction: s.factions[f], w, l, dr, ch, before, after}));
+  const peak = ev.reduce((a, b) => b.after > a.after ? b : a);
+  el.innerHTML = `
+    <dl class="stats">
+      <div><dt>${p.draws ? 'Won–lost–drawn' : 'Won–lost'}</dt><dd>${rec(p.wins, p.losses, p.draws)}</dd></div>
+      <div><dt>Win rate</dt><dd>${one(p.rate)}%</dd></div>
+      <div><dt>Highest Elo, ${date(peak.d, {month: 'short', year: 'numeric'})}</dt><dd>${one(peak.after)}</dd></div>
+      <div><dt>Events</dt><dd>${int(ev.length)}</dd></div>
+    </dl>
+    <h2>Elo history</h2>${s.decays[p.key] ? '<p class="mute key"><svg width="12" height="12" aria-hidden="true"><path d="M6 1l5 5l-5 5l-5-5z" fill="none" stroke="#ffc46b" stroke-width="1.5"/></svg> Inactivity decay: 13 weeks without a game moves Elo 20% closer to 1500</p>' : ''}<div class="plot"></div>
+    <h2>Tournament history</h2>
+    <div class="hist" tabindex="0" role="region" aria-label="Tournament history"><table>
+      <thead><tr><th class="t">Date</th><th class="t">Event</th><th class="t wide">Faction</th><th>Record</th><th>Elo change</th></tr></thead>
+      <tbody>${ev.slice().reverse().map(e => `<tr><td class="t">${date(e.d)}</td><td class="t">${esc(e.name)}<span class="sub">${esc(e.faction)}</span></td><td class="t wide">${esc(e.faction)}</td><td style="white-space:nowrap">${rec(e.w, e.l, e.dr)}</td><td style="white-space:nowrap">${move(e.ch, 1)}</td></tr>`).join('')}</tbody>
+    </table></div>`;
+  const box = el.querySelector('.plot');
+  const ro = new ResizeObserver(() => box.isConnected ? chart(box, p, ev, s.decays[p.key] || []) : ro.disconnect());
+  ro.observe(box);
+}
+
+function chart(box, p, ev, decays) {
+  const W = box.clientWidth, H = 220, L = 44, R = 56, T = 12, B = 26;
+  if (box.dataset.w == W) return;
+  box.dataset.w = W;
+  // one point per weekend played, and a vertical drop with a marker for each inactivity decay
+  const pts = [{d: ev[0].d - 7, y: ev[0].before}], marks = [];
+  const played = new Map();
+  for (const e of ev) played.has(e.d) ? played.get(e.d).events.push(e) : played.set(e.d, {d: e.d, y: e.after, events: [e]});
+  for (const m of [...played.values(), ...decays.map(([d, y]) => ({d, y, decay: true}))].sort((a, b) => a.d - b.d)) {
+    if (m.decay) { m.from = pts[pts.length - 1].y; pts.push({d: m.d, y: m.from}); }
+    pts.push(m); marks.push(m);
+  }
+  const d0 = pts[0].d, d1 = Math.max(pts[pts.length - 1].d, d0 + 1), ys = pts.map(q => q.y);
+  let lo = Math.min(...ys), hi = Math.max(...ys);
+  const step = [20, 50, 100, 200, 500].find(s => (hi - lo) / s <= 7) || 500;
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step; if (hi === lo) hi += step;
+  const x = d => L + (d - d0) / (d1 - d0) * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  let g = '';
+  for (let v = lo; v <= hi; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#4a4a4a"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  const y0 = new Date(dayMs(d0)).getUTCFullYear(), y1 = new Date(dayMs(d1)).getUTCFullYear();
+  let years = 0;
+  for (let t = y0 + 1; t <= y1; t++) {
+    const px = x((Date.UTC(t, 0, 1) - dayMs(0)) / 864e5);
+    if (px < W - R - 16) { g += `<text x="${px}" y="${H - 6}" text-anchor="middle">${t}</text>`; years++; }
+  }
+  if (!years) g += `<text x="${L}" y="${H - 6}">${date(d0)}</text>` + (d1 - d0 > 60 ? `<text x="${W - R}" y="${H - 6}" text-anchor="end">${date(d1)}</text>` : '');
+  const end = pts[pts.length - 1];
+  box.innerHTML = `<svg role="img" aria-label="Elo from ${one(pts[0].y)} to ${one(end.y)}. Event results are in the table below.">${g}
+    <polyline fill="none" stroke="#4fd694" stroke-width="2" stroke-linejoin="round" points="${pts.map(q => x(q.d) + ',' + y(q.y)).join(' ')}"/>
+    ${marks.filter(q => q.decay).map(q => `<path d="M${x(q.d)} ${y(q.y) - 5}l5 5l-5 5l-5-5z" fill="#282828" stroke="#ffc46b" stroke-width="1.5"/>`).join('')}
+    <circle cx="${x(end.d)}" cy="${y(end.y)}" r="4" fill="#4fd694"/><text x="${x(end.d) + 9}" y="${y(end.y) + 4}" style="fill:#fff">${Math.round(end.y)}</text>
+    <g class="hov" visibility="hidden"><line y1="${T}" y2="${H - B}" stroke="#b8b8b8"/><circle r="5" fill="#4fd694" stroke="#282828" stroke-width="2"/></g></svg><div class="tip" hidden></div>`;
+  const hov = box.querySelector('.hov'), tip = box.querySelector('.tip');
+  box.onpointermove = e => {
+    const mx = e.clientX - box.getBoundingClientRect().left;
+    const q = marks.reduce((a, b) => Math.abs(x(b.d) - mx) < Math.abs(x(a.d) - mx) ? b : a), px = x(q.d);
+    hov.setAttribute('visibility', 'visible');
+    const [l, c] = hov.children;
+    l.setAttribute('x1', px); l.setAttribute('x2', px); c.setAttribute('cx', px); c.setAttribute('cy', y(q.y));
+    tip.hidden = false;
+    tip.innerHTML = `<b>${one(q.y)}</b> on ${date(q.d)}` + (q.decay ? `<br>Inactivity decay (${q.y > q.from ? '+' : '−'}${one(Math.abs(q.y - q.from))})` : q.events.map(e => `<div class="at">${esc(e.name)}<br><b>${rec(e.w, e.l, e.dr)}</b>${e.faction ? ' with ' + esc(e.faction) : ''}</div>`).join(''));
+    tip.style.left = Math.max(0, Math.min(W - 210, px > W / 2 ? px - 222 : px + 12)) + 'px';
+  };
+  box.onpointerleave = () => { hov.setAttribute('visibility', 'hidden'); tip.hidden = true; };
+}
+
+$('body').addEventListener('click', e => { const r = e.target.closest('.row'); if (r) toggle(r); });
+$('heads').addEventListener('click', e => { const b = e.target.closest('button'); if (b) sortBy(b.dataset.sort); });
+$('sort').innerHTML = COLS.filter(c => c[0] !== 'rank').map(c => `<option value="${c[0]}">${c[2]}</option>`).join('');
+$('sort').addEventListener('change', e => sortBy(e.target.value, COLS.find(c => c[0] === e.target.value)[3]));
+$('q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(filter, 120); });
+$('country').addEventListener('change', filter);
+const go = n => { page += n; open = null; draw(); };
+$('prev').addEventListener('click', () => go(-1));
+$('next').addEventListener('click', () => go(1));
+
+(async () => {
+  try {
+    meta = await getJSON('data/meta.json', {cache: 'no-cache'});
+    const rows = await getJSON(`data/board.json?v=${meta.version}`);
+    const n = {};
+    all = rows.map(([key, name, c, elo, games, losses, draws, moved, change, last], i) => {
+      const country = meta.countries[c];
+      const wins = games - losses - draws;
+      if (country) n[country] = (n[country] || 0) + 1;
+      return {rank: i + 1, key, name, find: fold(name), country, elo, games, losses, draws, moved, change, last, wins, rate: 100 * (wins + draws / 2) / games};
+    });
+    $('country').insertAdjacentHTML('beforeend', Object.keys(n).sort().map(c => `<option value="${esc(c)}">${esc(c)} (${int(n[c])})</option>`).join(''));
+    // The USA page embeds this same file with ?country=United%20States
+    const want = new URLSearchParams(location.search).get('country');
+    if (want && n[want]) $('country').value = want;
+    $('updated').textContent = 'Games up to ' + date(meta.latest);
+    $('note').textContent = `Provisional: fewer than ${meta.provisional} games. Inactive: no games in the last 12 months. Last change is the Elo gained or lost at the most recent event, or from inactivity decay if that came later. Weekly change is places gained or lost on the global leaderboard. Win rate counts a draw as half a win. Country is where a player has attended the most events, unless we have corrected it.`;
+    filter();
+  } catch (e) {
+    $('count').textContent = "The leaderboard didn't load. Refresh the page to try again.";
+  }
+})();
+}
+</script>
+</body>
+</html>
